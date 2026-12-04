@@ -2,7 +2,9 @@ package oauth
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/tls"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -156,8 +158,59 @@ var _ = g.Describe("[sig-auth][Feature:OAuthHotReload] OAuth server configuratio
 			token := hotReloadRequestToken(newTokenReqOpts)
 			o.Expect(hotReloadTokenExpiresIn(oc, token)).To(o.BeNumerically("==", 24*60*60))
 		})
+
+		g.It("applies a session secrets rotation without restarting the Pod [apigroup:oauth.openshift.io]", func() {
+			g.By("recording a working login before the rotation")
+			token := hotReloadRequestToken(newTokenReqOpts)
+			o.Expect(hotReloadTokenExpiresIn(oc, token)).To(o.BeNumerically("==", 24*60*60))
+
+			g.By("rotating the mounted session secrets file")
+			hotReloadRotateSessionSecret(oc)
+
+			g.By("waiting for the reload to be reported")
+			o.Expect(hotReloadWaitForEvent(oc, "OAuthConfigReloaded")).To(o.BeTrue())
+			o.Expect(hotReloadWaitForMetric(oc, "applied", 1)).To(o.BeTrue())
+
+			g.By("asserting the Pod survived the rotation")
+			uid, restarts := hotReloadPodState(oc)
+			o.Expect(uid).To(o.Equal(initialUID))
+			o.Expect(restarts).To(o.Equal(initialRestarts))
+
+			g.By("asserting a later login succeeds against the rotated session store")
+			token = hotReloadRequestToken(newTokenReqOpts)
+			o.Expect(hotReloadTokenExpiresIn(oc, token)).To(o.BeNumerically("==", 24*60*60))
+		})
 	})
 })
+
+// hotReloadRotateSessionSecret replaces the key material of the session
+// secrets Secret the standalone OAuth server mounts. The new material
+// keeps the lengths the operand validates: a non-empty authentication
+// key and an encryption key of exactly 32 characters. The kubelet
+// propagates the Secret change to the mounted file, which is the
+// rotation trigger the operand must catch without an event on oauth.conf.
+func hotReloadRotateSessionSecret(oc *exutil.CLI) {
+	kubeClient := oc.AdminKubeClient()
+	secret, err := kubeClient.CoreV1().Secrets(oc.Namespace()).Get(context.Background(), "session-secret", metav1.GetOptions{})
+	o.Expect(err).ToNot(o.HaveOccurred())
+
+	rotation := fmt.Sprintf(`{"kind":"SessionSecrets","apiVersion":"v1","secrets":[{"authentication":%q,"encryption":%q}]}`,
+		hotReloadRandomBase64(64), hotReloadRandomBase64(24))
+	secret.Data["session"] = []byte(rotation)
+
+	_, err = kubeClient.CoreV1().Secrets(oc.Namespace()).Update(context.Background(), secret, metav1.UpdateOptions{})
+	o.Expect(err).ToNot(o.HaveOccurred())
+}
+
+// hotReloadRandomBase64 returns the base64 of nbytes random bytes, 4/3
+// the length in characters, so the session key lengths stay in the
+// ranges the operand accepts.
+func hotReloadRandomBase64(nbytes int) string {
+	buffer := make([]byte, nbytes)
+	_, err := rand.Read(buffer)
+	o.Expect(err).ToNot(o.HaveOccurred())
+	return base64.RawURLEncoding.EncodeToString(buffer)
+}
 
 // hotReloadPodState returns the UID and the container restart count of the
 // standalone OAuth server Pod. A reload must leave both untouched: the
