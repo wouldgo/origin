@@ -451,7 +451,10 @@ func newSessionSecretsJSON() ([]byte, error) {
 		Secrets: []legacyconfigv1.SessionSecret{
 			{
 				Authentication: randomString(sha256KeyLenBytes), // 64 chars
-				Encryption:     randomString(aes256KeyLenBytes), // 32 chars
+				// The oauth server hands the encryption key to gorilla securecookie
+				// as raw bytes of the string, which must be 16, 24, or 32 bytes long.
+				// base64 of 24 random bytes is exactly 32 chars.
+				Encryption: randomString(aes256KeyLenBytes * 3 / 4), // 32 chars
 			},
 		},
 	}
