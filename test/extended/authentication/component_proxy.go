@@ -158,7 +158,7 @@ func testProxyConfigPerformOIDCLogin(ctx context.Context, oc *exutil.CLI, cleanu
 			CLI:          oc,
 			OperatorName: operatorName,
 		}.WaitChanges,
-	)(ctx, func() error {
+	)(ctx, func(ctx context.Context) error {
 		return updateAuthenticationProxy(ctx, oc, operatorv1.AuthenticationProxyConfig{
 			HTTPSProxy: authProxy.HttpUrl.String(),
 		})
@@ -176,7 +176,7 @@ func testProxyConfigPerformOIDCLogin(ctx context.Context, oc *exutil.CLI, cleanu
 			CLI:          oc,
 			OperatorName: operatorName,
 		}.WaitChanges,
-	)(ctx, func() error {
+	)(ctx, func(ctx context.Context) error {
 		idpCleanups, err := addKeycloakOIDCIdPForProxy(ctx, oc, kcSetup)
 		*cleanups = append(*cleanups, idpCleanups...)
 		return err
@@ -242,7 +242,7 @@ func testHotReloadCAFileChange(ctx context.Context, oc *exutil.CLI, cleanups *[]
 			CLI:          oc,
 			OperatorName: operatorName,
 		}.WaitChanges,
-	)(ctx, func() error {
+	)(ctx, func(ctx context.Context) error {
 		return updateAuthenticationProxy(ctx, oc, operatorv1.AuthenticationProxyConfig{
 			HTTPSProxy: authProxy.HttpsUrl.String(),
 			TrustedCA: operatorv1.AuthenticationConfigMapReference{
@@ -263,7 +263,7 @@ func testHotReloadCAFileChange(ctx context.Context, oc *exutil.CLI, cleanups *[]
 			CLI:          oc,
 			OperatorName: operatorName,
 		}.WaitChanges,
-	)(ctx, func() error {
+	)(ctx, func(ctx context.Context) error {
 		idpCleanups, err := addKeycloakOIDCIdPForProxy(ctx, oc, kcSetup)
 		*cleanups = append(*cleanups, idpCleanups...)
 		return err
@@ -388,7 +388,7 @@ func testBypassProxyNoProxyHost(ctx context.Context, oc *exutil.CLI, cleanups *[
 			CLI:          oc,
 			OperatorName: operatorName,
 		}.WaitChanges,
-	)(ctx, func() error {
+	)(ctx, func(ctx context.Context) error {
 		return updateAuthenticationProxy(ctx, oc, operatorv1.AuthenticationProxyConfig{
 			HTTPProxy:  authProxy.HttpUrl.String(),
 			HTTPSProxy: authProxy.HttpsUrl.String(),
@@ -411,7 +411,7 @@ func testBypassProxyNoProxyHost(ctx context.Context, oc *exutil.CLI, cleanups *[
 			CLI:          oc,
 			OperatorName: operatorName,
 		}.WaitChanges,
-	)(ctx, func() error {
+	)(ctx, func(ctx context.Context) error {
 		idpCleanups, err := addKeycloakOIDCIdPForProxy(ctx, oc, kcSetup)
 		*cleanups = append(*cleanups, idpCleanups...)
 		return err
@@ -475,7 +475,7 @@ func testOIDCIdPThroughComponentProxy(ctx context.Context, oc *exutil.CLI, kcSet
 			CLI:          oc,
 			OperatorName: operatorName,
 		}.WaitChanges,
-	)(ctx, func() error {
+	)(ctx, func(ctx context.Context) error {
 		return updateAuthenticationProxy(ctx, oc, proxyConfig)
 	})
 	o.Expect(err).NotTo(o.HaveOccurred())
@@ -497,7 +497,7 @@ func testOIDCIdPThroughComponentProxy(ctx context.Context, oc *exutil.CLI, kcSet
 			CLI:          oc,
 			OperatorName: operatorName,
 		}.WaitChanges,
-	)(ctx, func() error {
+	)(ctx, func(ctx context.Context) error {
 		idpCleanups, err := addKeycloakOIDCIdPForProxy(ctx, oc, kcSetup)
 		g.DeferCleanup(func(ctx context.Context) error {
 			err := removeResources(ctx, idpCleanups...)
@@ -566,7 +566,7 @@ func testFallbackOnProxyRemoval(ctx context.Context, oc *exutil.CLI,
 			CLI:          oc,
 			OperatorName: operatorName,
 		}.WaitChanges,
-	)(ctx, func() error {
+	)(ctx, func(ctx context.Context) error {
 		return updateAuthenticationProxy(ctx, oc, operatorv1.AuthenticationProxyConfig{
 			HTTPSProxy: authProxy.HttpUrl.String(),
 		})
@@ -584,7 +584,7 @@ func testFallbackOnProxyRemoval(ctx context.Context, oc *exutil.CLI,
 			CLI:          oc,
 			OperatorName: operatorName,
 		}.WaitChanges,
-	)(ctx, func() error {
+	)(ctx, func(ctx context.Context) error {
 		idpCleanups, err := addKeycloakOIDCIdPForProxy(ctx, oc, kcSetup)
 		g.DeferCleanup(func() error {
 			err := removeResources(ctx, idpCleanups...)
@@ -609,7 +609,7 @@ func testFallbackOnProxyRemoval(ctx context.Context, oc *exutil.CLI,
 			CLI:          oc,
 			OperatorName: operatorName,
 		}.WaitChanges,
-	)(ctx, func() error {
+	)(ctx, func(ctx context.Context) error {
 		return updateAuthenticationProxy(ctx, oc, operatorv1.AuthenticationProxyConfig{})
 	})
 	o.Expect(err).NotTo(o.HaveOccurred())

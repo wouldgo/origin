@@ -11,12 +11,12 @@ import (
 // "<name>:after" after, so tests can assert composition order. failBefore/failAfter make
 // it return an error at the corresponding point.
 func recordWrapper(log *[]string, name string, failBefore, failAfter bool) Wrapper {
-	return func(ctx context.Context, next func() error) error {
+	return func(ctx context.Context, next func(ctx context.Context) error) error {
 		*log = append(*log, name+":before")
 		if failBefore {
 			return fmt.Errorf("%s before error", name)
 		}
-		if err := next(); err != nil {
+		if err := next(ctx); err != nil {
 			return err
 		}
 		*log = append(*log, name+":after")
@@ -96,7 +96,7 @@ func TestChain(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var log []string
-			final := func() error {
+			final := func(ctx context.Context) error {
 				log = append(log, "final")
 				if tt.finalErr {
 					return fmt.Errorf("final error")

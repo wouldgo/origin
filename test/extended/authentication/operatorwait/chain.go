@@ -13,24 +13,24 @@ import (
 
 // Wrapper decorates a mutation (next) with behavior that must run around it, such as
 // capturing pre-mutation state or waiting for the cluster to reconcile afterwards.
-type Wrapper func(ctx context.Context, next func() error) error
+type Wrapper func(ctx context.Context, next func(ctx context.Context) error) error
 
 // Chain composes wrappers into a single Wrapper. The FIRST wrapper is the OUTERMOST:
 // given Chain(A, B)(ctx, f) the execution order is A-before -> B-before -> f -> B-after
 // -> A-after. Order the wrappers from outermost concern to innermost; an error in a
 // before step short-circuits everything inner to it and skips all afters.
 func Chain(wrappers ...Wrapper) Wrapper {
-	return func(ctx context.Context, final func() error) error {
+	return func(ctx context.Context, final func(ctx context.Context) error) error {
 		g.GinkgoHelper()
 
 		current := final
 		for _, w := range slices.Backward(wrappers) {
 			next := current
-			current = func() error {
+			current = func(ctx context.Context) error {
 				return w(ctx, next)
 			}
 		}
-		return current()
+		return current(ctx)
 	}
 }
 
@@ -46,11 +46,11 @@ type OperatorChangesWaiter struct {
 // Progressing=True window is observed right after the mutation (see Chain ordering).
 func (ow OperatorChangesWaiter) WaitChanges(
 	ctx context.Context,
-	mutate func() error,
+	mutate func(ctx context.Context) error,
 ) error {
 	g.GinkgoHelper()
 	g.By("Applying changes to operator " + ow.OperatorName)
-	err := mutate()
+	err := mutate(ctx)
 	if err != nil {
 		return fmt.Errorf("mutation error: %w", err)
 	}
@@ -72,7 +72,7 @@ type RolloutWaiter struct {
 // satisfying the rollout check. As a Wrapper it must be the OUTERMOST.
 func (rw RolloutWaiter) MutateAndWaitForDeploymentRollout(
 	ctx context.Context,
-	mutate func() error,
+	mutate func(ctx context.Context) error,
 ) error {
 	g.GinkgoHelper()
 
@@ -85,7 +85,7 @@ func (rw RolloutWaiter) MutateAndWaitForDeploymentRollout(
 	}
 	previousGeneration := deployment.Generation
 
-	if err := mutate(); err != nil {
+	if err := mutate(ctx); err != nil {
 		return fmt.Errorf("applying mutation: %w", err)
 	}
 
